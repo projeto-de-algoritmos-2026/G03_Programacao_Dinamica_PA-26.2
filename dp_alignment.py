@@ -4,13 +4,12 @@ from typing import List, Dict, Any
 def alinhar_bloco_dp(bloco_a: List[str], bloco_b: List[str]) -> Dict[str, Any]:
     """
     Passo 2 do Patience Diff:
-    Preenche a matriz de Programacao Dinamica para alinhar dois sub-blocos entre ancoras.
+    Alinha dois sub-blocos entre ancoras usando Programacao Dinamica.
+    Retorna as operacoes ('igual', 'remover', 'inserir') e a matriz DP completa.
     """
     m = len(bloco_a)
     n = len(bloco_b)
 
-    # Matriz DP de tamanho (m + 1) x (n + 1)
-    # Custo: 0 para match, +1 para insercao ou remocao
     dp = [[0] * (n + 1) for _ in range(m + 1)]
 
     for i in range(m + 1):
@@ -28,10 +27,31 @@ def alinhar_bloco_dp(bloco_a: List[str], bloco_b: List[str]) -> Dict[str, Any]:
                     dp[i][j - 1]     # Insercao (vem da esquerda)
                 )
 
+    # Backtracking para recuperar o alinhamento otimo
+    operacoes = []
+    caminho_celulas = [(m, n)]
+    i, j = m, n
+
+    while i > 0 or j > 0:
+        if i > 0 and j > 0 and bloco_a[i - 1] == bloco_b[j - 1]:
+            operacoes.append({"tipo": "igual", "texto": bloco_a[i - 1]})
+            i -= 1
+            j -= 1
+        elif i > 0 and (j == 0 or dp[i - 1][j] <= dp[i][j - 1]):
+            operacoes.append({"tipo": "remover", "texto": bloco_a[i - 1]})
+            i -= 1
+        else:
+            operacoes.append({"tipo": "inserir", "texto": bloco_b[j - 1]})
+            j -= 1
+        caminho_celulas.append((i, j))
+
+    operacoes.reverse()
+    caminho_celulas.reverse()
+
     return {
         "bloco_a": bloco_a,
         "bloco_b": bloco_b,
         "matriz_dp": dp,
-        "caminho": [],
-        "operacoes": []
+        "caminho": caminho_celulas,
+        "operacoes": operacoes
     }
