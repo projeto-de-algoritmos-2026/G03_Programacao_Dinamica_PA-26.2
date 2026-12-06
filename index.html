@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Mini-Git Diff: LIS + Alinhamento DP</title>
+  <style>
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0d1117; color: #c9d1d9; margin: 0; padding: 20px; }
+    h1, h2, h3 { color: #58a6ff; margin-top: 0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    textarea { width: 100%; height: 180px; background: #161b22; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 10px; font-family: Consolas, monospace; font-size: 14px; box-sizing: border-box; }
+    button { background: #238636; color: white; border: none; padding: 10px 20px; font-size: 15px; font-weight: bold; border-radius: 6px; cursor: pointer; margin-bottom: 20px; }
+    button:hover { background: #2ea043; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+    table { border-collapse: collapse; font-family: Consolas, monospace; font-size: 13px; margin-top: 8px; }
+    th, td { border: 1px solid #30363d; padding: 6px 10px; text-align: center; }
+    th { background: #21262d; color: #79c0ff; }
+    .ancora-row { background: rgba(210, 153, 34, 0.2); font-weight: bold; color: #f2cc60; }
+    .caminho-cell { background: #1f6feb; color: #ffffff; font-weight: bold; }
+    .diff-line { font-family: Consolas, monospace; padding: 4px 10px; white-space: pre; border-radius: 3px; margin: 2px 0; }
+    .ancora { background: rgba(210, 153, 34, 0.18); border-left: 4px solid #d29922; color: #f2cc60; }
+    .igual { background: #161b22; color: #8b949e; }
+    .remover { background: rgba(248, 81, 73, 0.2); border-left: 4px solid #f85149; color: #ffa198; }
+    .inserir { background: rgba(63, 185, 80, 0.2); border-left: 4px solid #3fb950; color: #7ee787; }
+  </style>
+</head>
+<body>
+  <h1>Mini-Git Diff — Programação Dinâmica Visual</h1>
+  <div class="grid-2">
+    <div>
+      <h3>Versão Original (Arquivo A)</h3>
+      <textarea id="textoA">def calcular_total(itens):
+    total = 0
+    for item in itens:
+        total += item
+    return total
+
+def saudacao():
+    print("Ola!")</textarea>
+    </div>
+    <div>
+      <h3>Versão Modificada (Arquivo B)</h3>
+      <textarea id="textoB">def saudacao():
+    print("Ola, mundo!")
+
+def calcular_total(itens):
+    total = 0
+    for item in itens:
+        total += item * 1.1
+    return total</textarea>
+    </div>
+  </div>
+  <button onclick="rodarDiff()">Executar Patience Diff (LIS + Alinhamento DP)</button>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>1. Etapa LIS (Âncoras Únicas)</h2>
+      <p style="font-size: 13px; color: #8b949e;">Linhas únicas em ambos os arquivos e o vetor <code>dp[]</code> da Maior Subsequência Crescente:</p>
+      <div id="painelLis"></div>
+    </div>
+
+    <div class="card">
+      <h2>Resultado Final (git diff)</h2>
+      <div id="painelDiff"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Etapa Alinhamento DP (Matrizes entre Âncoras)</h2>
+    <p style="font-size: 13px; color: #8b949e;">Subproblemas resolvidos entre cada par de âncoras com o caminho ótimo em azul:</p>
+    <div id="painelMatrizes"></div>
+  </div>
+
+  <script>
+    async function rodarDiff() {
+      const texto_a = document.getElementById('textoA').value;
+      const texto_b = document.getElementById('textoB').value;
+
+      const resp = await fetch('/api/diff', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texto_a, texto_b })
+      });
+      const dados = await resp.json();
+      renderizarLis(dados.lis);
+      renderizarDiff(dados.diff_final);
+      renderizarMatrizes(dados.blocos_dp);
+    }
+
+    function renderizarLis(lis) {
+      const setAncoras = new Set(lis.ancoras.map(a => a.idx_a));
+      let html = '<table><tr><th>Linha Única</th><th>Idx A</th><th>Idx B</th><th>DP (LIS)</th><th>Status</th></tr>';
+      lis.candidatos.forEach((c, idx) => {
+        const ehAncora = setAncoras.has(c.idx_a);
+        html += `<tr class="${ehAncora ? 'ancora-row' : ''}">
+          <td style="text-align:left">${escapeHtml(c.texto)}</td>
+          <td>${c.idx_a}</td>
+          <td>${c.idx_b}</td>
+          <td><b>${lis.dp[idx]}</b></td>
+          <td>${ehAncora ? '⚓ ÂNCORA' : 'Descartada'}</td>
+        </tr>`;
+      });
+      html += '</table>';
+      document.getElementById('painelLis').innerHTML = html;
+    }
+
+    function renderizarDiff(diff) {
+      const simbolos = { ancora: '⚓', igual: ' ', remover: '-', inserir: '+' };
+      const html = diff.map(item =>
+        `<div class="diff-line ${item.tipo}">${simbolos[item.tipo]} ${escapeHtml(item.texto)}</div>`
+      ).join('');
+      document.getElementById('painelDiff').innerHTML = html;
+    }
+
+    function renderizarMatrizes(blocos) {
+      if (!blocos.length) {
+        document.getElementById('painelMatrizes').innerHTML = '<p>Nenhum trecho divergente entre âncoras.</p>';
+        return;
+      }
+      const html = blocos.map((b, idx) => {
+        const caminhoSet = new Set(b.caminho.map(p => `${p[0]},${p[1]}`));
+        let tabela = `<h4>Subproblema #${idx + 1}</h4><table><tr><th></th><th>Ø</th>`;
+        b.bloco_b.forEach(col => tabela += `<th>${escapeHtml(col)}</th>`);
+        tabela += '</tr>';
+
+        b.matriz_dp.forEach((linha, i) => {
+          const rotulo = i === 0 ? 'Ø' : escapeHtml(b.bloco_a[i - 1]);
+          tabela += `<tr><th>${rotulo}</th>`;
+          linha.forEach((val, j) => {
+            const ativo = caminhoSet.has(`${i},${j}`) ? 'caminho-cell' : '';
+            tabela += `<td class="${ativo}">${val}</td>`;
+          });
+          tabela += '</tr>';
+        });
+        tabela += '</table>';
+        return tabela;
+      }).join('');
+      document.getElementById('painelMatrizes').innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    rodarDiff();
+  </script>
+</body>
+</html>
