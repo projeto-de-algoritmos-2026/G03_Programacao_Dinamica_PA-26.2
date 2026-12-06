@@ -37,7 +37,10 @@ def alinhar_bloco_dp(bloco_a: List[str], bloco_b: List[str]) -> Dict[str, Any]:
             operacoes.append({"tipo": "igual", "texto": bloco_a[i - 1]})
             i -= 1
             j -= 1
-        elif i > 0 and (j == 0 or dp[i - 1][j] <= dp[i][j - 1]):
+        # Empate entre cima e esquerda: prefere a insercao aqui, porque o
+        # backtracking anda de tras para frente. Depois do reverse() as
+        # remocoes ficam antes das insercoes, como no git diff (- antes de +).
+        elif i > 0 and (j == 0 or dp[i - 1][j] < dp[i][j - 1]):
             operacoes.append({"tipo": "remover", "texto": bloco_a[i - 1]})
             i -= 1
         else:
