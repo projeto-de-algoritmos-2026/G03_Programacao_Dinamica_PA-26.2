@@ -4,7 +4,7 @@
 
 ## Alunos
 
-Link para a gravação: 
+Link para a gravação: https://youtu.be/XgSLZz1yt58
 
 | Matrícula | Aluno |
 | -- | -- |
